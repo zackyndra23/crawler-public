@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pymongo
+playwright
+beautifulsoup4
+python-dotenv
+aiohttp
+plotly
+dash
+gspread
+google-auth
+tzdata
+pandas

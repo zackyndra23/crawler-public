@@ -1,0 +1,11 @@
+version: "3.9"
+
+services:
+  crawler:
+    build: .
+    env_file:
+      - .env
+    environment:
+      # Override launcher-specific WORKER_PYTHON so the container uses its own interpreter
+      WORKER_PYTHON: /usr/local/bin/python
+    restart: unless-stopped

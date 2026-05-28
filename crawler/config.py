@@ -21,7 +21,7 @@ PROJECT_ROOT = _detect_project_root()
 _MS_PLAYWRIGHT_DIR = PROJECT_ROOT / "ms-playwright"
 if _MS_PLAYWRIGHT_DIR.exists():
     os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(_MS_PLAYWRIGHT_DIR))
-_ENV_HINT = os.getenv("EFS_ENV_FILE")
+_ENV_HINT = os.getenv("CRAWLER_ENV_FILE")
 _ENV_CANDIDATES = []
 if _ENV_HINT:
     _ENV_CANDIDATES.append(Path(_ENV_HINT))
@@ -49,23 +49,21 @@ ACTIVE_ENV_FILE = _load_first_env_file()
 class Config:
     # Mongo
     MONGO_URI: str = os.getenv("MONGO_URI", "")
-    # MONGO_DB: str = os.getenv("MONGO_DB", "crawlerhub")
-    MONGO_DB: str = os.getenv("MONGO_DB", "efs_jobs")
-    DATA_COLL: str = os.getenv("DATA_COLL", "efs_data_center")
-    # JOBS_COLL: str = os.getenv("JOBS_COLL", "efs_jobs")
-    JOBS_COLL: str = os.getenv("JOBS_COLL", "efs_jobs_090226_13h14")
-    LOGS_COLL: str = os.getenv("LOGS_COLL", "efs_logs")
+    MONGO_DB: str = os.getenv("MONGO_DB", "crawler")
+    DATA_COLL: str = os.getenv("DATA_COLL", "crawler_data")
+    JOBS_COLL: str = os.getenv("JOBS_COLL", "crawler_jobs")
+    LOGS_COLL: str = os.getenv("LOGS_COLL", "crawler_logs")
 
     # Crawler behaviour
     PLAYWRIGHT_DRIVER: str = os.getenv("PLAYWRIGHT_DRIVER", "chromium")
     HEADLESS: bool = os.getenv("HEADLESS", "1") == "1"
-    TZ: str = os.getenv("TZ", "Asia/Jakarta")
+    TZ: str = os.getenv("TZ", "UTC")
 
-    # hCaptcha & retry
+    # Interactive challenge handling (human-in-the-loop) & retry
     CAPTCHA_MAX_WAIT_SEC: int = int(os.getenv("CAPTCHA_MAX_WAIT_SEC", "120"))
     MAX_RETRIES: int = int(os.getenv("MAX_RETRIES", "0"))  # 0 = infinite
 
-    # Proxy dictionary untuk requests / Playwright
+    # Proxy dictionary for requests / Playwright
     PROXIES: dict = field(default_factory=dict)
 
     def __post_init__(self):
@@ -74,7 +72,7 @@ class Config:
             try:
                 self.PROXIES = ast.literal_eval(raw)
             except Exception:
-                # fallback: gunakan HTTP_PROXY / HTTPS_PROXY kalau ada
+                # fallback: use HTTP_PROXY / HTTPS_PROXY if present
                 http = os.getenv("HTTP_PROXY")
                 https = os.getenv("HTTPS_PROXY")
                 self.PROXIES = {}
@@ -87,7 +85,7 @@ class Config:
         raw_sa = os.getenv("GOOGLE_SERVICE_ACCOUNT")
         if raw_sa:
             try:
-                # coba literal_eval dulu (kalau disimpan seperti di .env kamu)
+                # try literal_eval first (matches the .env serialization)
                 self.GOOGLE_SERVICE_ACCOUNT = ast.literal_eval(raw_sa)
             except Exception:
                 try:
@@ -99,5 +97,5 @@ class Config:
         self.PROGRESS_SHEET_ID = os.getenv("PROGRESS_SHEET_ID", "")
         self.TABNAME_SHEET = os.getenv("TABNAME_SHEET", "").strip()
 
-# instance global
+# global instance
 cfg = Config()

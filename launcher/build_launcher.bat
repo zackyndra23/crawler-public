@@ -11,7 +11,7 @@ set LOG=%LOG: =0%
 echo [INFO] Build started at %DATE% %TIME% > "%LOG%"
 echo [INFO] Root: %CD% >> "%LOG%"
 
-REM --- pilih python: venv dulu (.venv), fallback python PATH
+REM --- pick python: .venv first, otherwise python on PATH
 set PYEXE=%CD%\.venv\Scripts\python.exe
 if exist "%PYEXE%" (
   echo [INFO] Using venv python: "%PYEXE%" >> "%LOG%"
@@ -54,8 +54,8 @@ set ICON_SWITCH=
 set ICON_SOURCE=
 if defined LAUNCHER_ICON (
   set ICON_SOURCE=%LAUNCHER_ICON%
-) else if exist "assets\efs.ico" (
-  set ICON_SOURCE=assets\efs.ico
+) else if exist "assets\app.ico" (
+  set ICON_SOURCE=assets\app.ico
 )
 if defined ICON_SOURCE (
   if exist "%ICON_SOURCE%" (
@@ -69,8 +69,8 @@ if defined ICON_SOURCE (
 echo [INFO] Building 3 launcher exe... >> "%LOG%"
 
 for %%S in (1 2 3) do (
-  echo [INFO] --- Building EFSCrawler_0%%S.exe --- >> "%LOG%"
-  "%PYEXE%" -m PyInstaller --onefile --name "EFSCrawler_0%%S" --distpath dist --workpath build --specpath build !ICON_SWITCH! launcher\launcher.py >> "%LOG%" 2>&1
+  echo [INFO] --- Building Crawler_0%%S.exe --- >> "%LOG%"
+  "%PYEXE%" -m PyInstaller --onefile --name "Crawler_0%%S" --distpath dist --workpath build --specpath build !ICON_SWITCH! launcher\launcher.py >> "%LOG%" 2>&1
 
   if errorlevel 1 (
     echo [ERROR] PyInstaller failed on slot %%S. See log: %LOG%
@@ -80,14 +80,14 @@ for %%S in (1 2 3) do (
   )
 )
 
-echo [OK] Built: dist\EFSCrawler_01.exe >> "%LOG%"
-echo [OK] Built: dist\EFSCrawler_02.exe >> "%LOG%"
-echo [OK] Built: dist\EFSCrawler_03.exe >> "%LOG%"
+echo [OK] Built: dist\Crawler_01.exe >> "%LOG%"
+echo [OK] Built: dist\Crawler_02.exe >> "%LOG%"
+echo [OK] Built: dist\Crawler_03.exe >> "%LOG%"
 
 echo.
 echo [OK] Built:
-echo   dist\EFSCrawler_01.exe
-echo   dist\EFSCrawler_02.exe
-echo   dist\EFSCrawler_03.exe
+echo   dist\Crawler_01.exe
+echo   dist\Crawler_02.exe
+echo   dist\Crawler_03.exe
 echo [INFO] Log saved: %LOG%
 pause

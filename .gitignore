@@ -1,9 +1,17 @@
 # =========================
-# Environment & Secrets
+# Environment & secrets
 # =========================
 .env
 .env.*
 !.env.example
+runtime/.env.private
+*.pem
+*.key
+credentials*.json
+service-account*.json
+token.json
+proxies.txt
+proxies.json
 
 # =========================
 # Python virtual environments
@@ -16,19 +24,25 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+*.egg-info/
 
 # =========================
-# PyInstaller / Build artifacts
+# PyInstaller / build artifacts
 # =========================
 build/
 dist/
+release/
 *.spec
+*.exe
+*.app
 
 # =========================
 # Runtime / generated files
 # =========================
 runtime/
 *.log
+*.pid
+pids_slot*.json
 
 # =========================
 # Playwright artifacts
@@ -38,23 +52,25 @@ ms-playwright/
 playwright-report/
 
 # =========================
-# OS / Editor junk
+# OS / editor junk
 # =========================
 .DS_Store
 Thumbs.db
 ehthumbs.db
 desktop.ini
-
-# =========================
-# IDE / Editor
-# =========================
 .vscode/
 .idea/
 *.swp
 *.swo
 
 # =========================
-# Data exports / progress
+# Crawl data exports — NEVER commit
 # =========================
 progress_extraction/data_extraction/
+data_extraction/
 *.csv
+*.tsv
+*.parquet
+*.xlsx
+mongo_dumps/
+*.bson

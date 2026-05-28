@@ -13,10 +13,10 @@ from typing import List
 
 
 def _get_root_dir() -> Path:
-    # kalau frozen (.exe), base = folder exe berada
+    # When frozen (.exe), the base is the folder where the exe lives
     if getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).resolve().parent
-        # exe di dist/, main.py ada di parent (root)
+        # exe is in dist/, main.py sits in the parent (project root)
         if (exe_dir / "main.py").exists():
             return exe_dir
         if (exe_dir.parent / "main.py").exists():
@@ -54,7 +54,7 @@ def _get_slot_id() -> int:
             except Exception:
                 pass
 
-    # 2) dari nama exe: EFSCrawler_01.exe -> 1
+    # 2) infer from exe name: Crawler_01.exe -> 1
     exe_name = Path(sys.executable if getattr(sys, "frozen", False) else __file__).name
     m = re.search(r"(\d{1,2})", exe_name)
     if m:
@@ -111,16 +111,15 @@ def _cleanup_dead_pids(pids: List[WorkerProc]) -> List[WorkerProc]:
 
 
 def _python_executable() -> str:
-    # 1) explicit in .env
+    # 1) explicit override in .env
     env_py = os.getenv("WORKER_PYTHON")
     if env_py:
         p = Path(env_py)
         if p.exists():
             return str(p)
 
-    # 2) auto-detect venv names
+    # 2) auto-detect common venv layouts
     candidates = [
-        ROOT_DIR / "efs_crawler" / "Scripts" / "python.exe",
         ROOT_DIR / ".venv" / "Scripts" / "python.exe",
         ROOT_DIR / "venv" / "Scripts" / "python.exe",
         ROOT_DIR / "env" / "Scripts" / "python.exe",
@@ -140,8 +139,8 @@ def start_one_worker() -> WorkerProc:
 
     creationflags = 0
     if os.name == "nt":
-        # NEW_CONSOLE => tiap worker punya terminal sendiri
-        # NEW_PROCESS_GROUP => biar ctrl-break bisa dikirim kalau diperlukan
+        # NEW_CONSOLE => each worker gets its own terminal window
+        # NEW_PROCESS_GROUP => so ctrl-break can be delivered if needed
         creationflags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NEW_CONSOLE
 
     delay_s = float(os.getenv("WORKER_START_DELAY_S", "0.5") or "0.5")
@@ -164,7 +163,7 @@ def main():
 
     args = sys.argv[1:]
     if "--stop" in args:
-        # stop hanya slot ini (optional)
+        # stop only this slot (optional)
         pids = _cleanup_dead_pids(_read_pids())
         for p in pids:
             if os.name == "nt":
@@ -181,7 +180,7 @@ def main():
         print(f"[LAUNCHER] Slot {SLOT_ID} stopped.")
         return
 
-    # ✅ kalau slot ini sudah running, jangan start lagi
+    # If this slot is already running, do not start a second worker
     current = _cleanup_dead_pids(_read_pids())
     if current:
         print(f"[LAUNCHER] Slot {SLOT_ID} already running. PID={current[0].pid}")
@@ -191,7 +190,7 @@ def main():
     wp = start_one_worker()
     _write_pids([wp])
     print(f"[LAUNCHER] Started slot {SLOT_ID} worker PID={wp.pid}")
-    # ✅ fire-and-forget: launcher exit, worker console yang dipantau
+    # Fire-and-forget: the launcher exits; the worker console is what the operator watches.
 
 
 if __name__ == "__main__":

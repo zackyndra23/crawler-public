@@ -11,7 +11,7 @@ Set-StrictMode -Version Latest
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $envSource = Resolve-Path -LiteralPath $EnvFile
 if (-not $ReleaseName) {
-    $ReleaseName = "efs-crawler_" + (Get-Date -Format "yyyyMMdd_HHmmss")
+    $ReleaseName = "resilient-crawler_" + (Get-Date -Format "yyyyMMdd_HHmmss")
 }
 
 $releaseRoot = Join-Path $repoRoot "release\$ReleaseName"
@@ -30,7 +30,7 @@ try {
         & cmd /c launcher\build_launcher.bat | Out-String | Write-Verbose
     }
 
-    $launcherPattern = Join-Path $repoRoot "dist\EFSCrawler_0*.exe"
+    $launcherPattern = Join-Path $repoRoot "dist\Crawler_0*.exe"
     $launchers = Get-ChildItem -Path $launcherPattern -ErrorAction Stop
     Copy-Item -Force $launchers -Destination $workersDir
 
@@ -39,7 +39,7 @@ try {
         "progress_extraction",
         "main.py",
         "progress_extraction.py",
-        "README.MD"
+        "README.md"
     )
     foreach ($item in $payload) {
         $sourcePath = Join-Path $repoRoot $item

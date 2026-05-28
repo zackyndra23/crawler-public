@@ -16,22 +16,21 @@ from crawler.jobs import (
 from crawler.logger import log_event
 from crawler.engine import CrawlerEngine, BrowserClosedError
 
-import time
 import socket
 
 worker_ip = socket.gethostbyname(socket.gethostname())
 
 def main():
-    print("[INFO] EFS Crawler starting...")
+    print("[INFO] Resilient Web Crawler starting...")
     print(f"[INFO] DB: {cfg.MONGO_DB} | Jobs Collection: {cfg.JOBS_COLL}")
 
     engine = CrawlerEngine()
     current_job = None
-    job_start_time: datetime | None = None  # untuk hitung duration_s
+    job_start_time: datetime | None = None  # for computing duration_s
 
     try:
         while True:
-            # 1) Ambil 1 job pending → running (atomic di DB)
+            # 1) Claim one pending job -> running (atomic in the DB)
             job_doc, initial_status, current_status = claim_next_job()
             if not job_doc:
                 print("[INFO] No pending jobs. Sleeping 10s...")
@@ -41,11 +40,11 @@ def main():
             current_job = job_doc
             job_start_time = datetime.now(timezone.utc)
 
-            # attempts: ambil dari last_log_meta (kalau ada), +1
+            # attempts: pull from last_log_meta if present, then +1
             last_log_meta = job_doc.get("last_log_meta") or {}
             attempts = (last_log_meta.get("attempts") or 0) + 1
 
-            # timeline awal ketika job baru mulai di-run
+            # initial timeline when the job starts running
             timeline_start = {
                 "last_running": job_start_time,
                 "last_error": None,
@@ -71,25 +70,25 @@ def main():
                 attach_last_log_meta(job_doc, log_meta)
 
                 print(
-                    f"[RUN] court={job_doc.get('court_name')} "
+                    f"[RUN] category={job_doc.get('category_name')} "
                     f"date={job_doc.get('date')} "
                     f"job_id={job_doc.get('job_id')} "
                     f"attempts={attempts}"
                 )
 
-                # ====== JALANKAN MESIN (Playwright + parsing + insert) ======
+                # ====== RUN THE ENGINE (Playwright + parsing + insert) ======
                 result_status, inserted = engine.run_single_job(
                     {**job_doc, "attempts": attempts}
                 )
 
-                # waktu selesai job
+                # job end time
                 end_time = datetime.now(timezone.utc)
                 if job_start_time is not None:
                     duration_s = (end_time - job_start_time).total_seconds()
                 else:
                     duration_s = None
 
-                # ====== HANDLE HASIL ======
+                # ====== HANDLE OUTCOME ======
                 if result_status in ("success", "no-data"):
                     updated_job = mark_job_success(job_doc, inserted)
                     attempts = updated_job.get("attempts", attempts)
@@ -192,7 +191,7 @@ def main():
                     )
 
             except BrowserClosedError as e:
-                # User menutup Chromium/tab -> anggap INTERRUPTED
+                # User closed Chromium/tab -> treat as INTERRUPTED
                 end_time = datetime.now(timezone.utc)
 
                 updated_job = reset_single_job_to_pending(
@@ -234,7 +233,7 @@ def main():
                 )
 
             except KeyboardInterrupt:
-                # ctrl+C harus langsung dianggap INTERRUPTED untuk job yang sedang running
+                # ctrl+C must mark the in-flight job as INTERRUPTED before exiting
                 end_time = datetime.now(timezone.utc)
 
                 if current_job is not None:
@@ -276,11 +275,11 @@ def main():
                         "reset to pending due to ctrl+C"
                     )
 
-                # stop worker sekarang juga
+                # stop the worker immediately
                 raise
 
             except Exception as e:
-                # Kalau ada bug tak terduga, balikin job ke pending
+                # Unexpected bug: send the job back to pending and log the cause
                 end_time = datetime.now(timezone.utc)
 
                 updated_job = reset_single_job_to_pending(
@@ -322,7 +321,7 @@ def main():
                 )
 
             finally:
-                # beresin state lokal worker
+                # reset local worker state
                 current_job = None
                 job_start_time = None
 

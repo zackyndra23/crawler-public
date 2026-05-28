@@ -16,12 +16,12 @@ JobStatus = Literal[
 
 def claim_next_job() -> dict | None:
     """
-    Ambil 1 job dengan status 'pending' paling awal (date ASC, court_name ASC),
-    dan SEKALIGUS ubah status-nya menjadi 'running' (atomic).
+    Atomically claim the earliest 'pending' job (sorted by date ASC, category ASC)
+    and flip its status to 'running' in a single operation.
 
-    Return:
-        - dict dokumen job setelah di-update (status=running)
-        - atau None kalau sudah tidak ada job pending.
+    Returns:
+        - the updated job document (status='running'), the initial status, and the current status
+        - or (None, None, None) when no pending job exists.
     """
     coll = jobs_coll()
 
@@ -39,7 +39,7 @@ def claim_next_job() -> dict | None:
                 "updated_at": "",
             },
         },
-        sort=[("date", 1), ("court_name", 1), ("_id", 1)],
+        sort=[("date", 1), ("category_name", 1), ("_id", 1)],
         return_document=ReturnDocument.BEFORE,
     )
 
@@ -58,7 +58,7 @@ def _update_status(job_id: ObjectId, status: JobStatus, **extra_fields) -> dict:
     update = {
         "$set": {
             "status": status,
-            **extra_fields,  #  tanpa updated_at
+            **extra_fields,
         }
     }
     return coll.find_one_and_update(
@@ -69,8 +69,8 @@ def _update_status(job_id: ObjectId, status: JobStatus, **extra_fields) -> dict:
 
 def mark_job_success(job_doc: dict, inserted: int) -> dict:
     """
-    Kalau inserted > 0 → progres selesai (100%)
-    Kalau inserted = 0 → tetap done tapi inserted=0
+    If inserted > 0  -> job completed with data (100%).
+    If inserted == 0 -> still 'done' but inserted=0 (no rows on this page).
     """
     return _update_status(
         job_doc["_id"],
@@ -79,16 +79,16 @@ def mark_job_success(job_doc: dict, inserted: int) -> dict:
 
 def mark_job_retry(job_doc: dict, error_msg: str | None = None) -> dict:
     """
-    Retry = balikin ke pending supaya bisa diambil lagi.
-    Detail error ada di last_log_meta & efs_logs.
+    Retry = return the job to 'pending' so another worker can pick it up.
+    Detailed error info lives in last_log_meta and the logs collection.
     """
     return _update_status(job_doc["_id"], "pending")
 
 def mark_job_error(job_doc: dict, error_msg: str) -> dict:
     """
-    Error fatal:
-    - status di DB dikembalikan ke 'pending'
-    - detail error hanya di log_meta & efs_logs
+    Fatal error:
+    - status in the DB returns to 'pending'
+    - error details only live in log_meta and the logs collection
     """
     return _update_status(job_doc["_id"], "pending")
 
@@ -104,16 +104,15 @@ def reset_running_to_pending() -> int:
 
 def reset_single_job_to_pending(job_doc: dict, reason: str | None = None) -> dict:
     """
-    Dipakai saat ctrl+C di tengah proses 1 job.
+    Used when ctrl+C interrupts a job mid-processing.
     """
     return _update_status(job_doc["_id"], "pending")
 
 def attach_last_log_meta(job_doc: dict, log_meta: dict) -> dict:
     """
-    Menempelkan log_meta terakhir (biasanya saat status 'done')
-    ke dokumen job di efs_jobs.
+    Attach the most recent log_meta (typically at 'done') to the job document.
 
-    Field yang dipakai: last_log_meta
+    Field name: last_log_meta
     """
     coll = jobs_coll()
     job_id = job_doc.get("_id")

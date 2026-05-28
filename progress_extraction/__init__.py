@@ -1,5 +1,5 @@
 """
-Package untuk ekstraksi & sinkronisasi progress crawler:
-- ke Google Sheets
-- ke file CSV lokal
+Progress extraction & synchronization helpers:
+- push crawler progress to Google Sheets
+- export progress snapshots to local CSV
 """

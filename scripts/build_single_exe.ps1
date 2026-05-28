@@ -1,6 +1,6 @@
 param(
     [string]$EnvFile = ".\.env",
-    [string]$OutputName = "EFSCrawler",
+    [string]$OutputName = "ResilientCrawler",
     [switch]$SkipPlaywright,
     [string]$IconPath,
     [string]$Version
@@ -80,7 +80,7 @@ if ($IconPath) {
         Write-Warning "IconPath '$IconPath' not found. Continuing without custom icon."
     }
 } else {
-    $defaultIcon = Join-Path $repoRoot "assets\efs.ico"
+    $defaultIcon = Join-Path $repoRoot "assets\app.ico"
     if (Test-Path $defaultIcon) {
         $iconToUse = (Resolve-Path $defaultIcon).ProviderPath
     }
@@ -114,12 +114,12 @@ VSVersionInfo(
       StringTable(
         '040904B0',
         [
-          StringStruct('CompanyName', 'Aranea'),
+          StringStruct('CompanyName', 'Acme Services'),
           StringStruct('FileDescription', '$OutputName'),
           StringStruct('FileVersion', '$Version'),
           StringStruct('InternalName', '$OutputName'),
           StringStruct('OriginalFilename', '$OutputName.exe'),
-          StringStruct('ProductName', 'EFSCrawler'),
+          StringStruct('ProductName', 'ResilientCrawler'),
           StringStruct('ProductVersion', '$Version')
         ]
       )

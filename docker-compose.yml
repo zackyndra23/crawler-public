@@ -6,6 +6,8 @@ services:
     env_file:
       - .env
     environment:
-      # Override launcher-specific WORKER_PYTHON so the container uses its own interpreter
+      # Make sure the containerized worker uses its own Python interpreter
+      # rather than any host-side path that might leak in via WORKER_PYTHON.
       WORKER_PYTHON: /usr/local/bin/python
+      HEADLESS: "1"
     restart: unless-stopped

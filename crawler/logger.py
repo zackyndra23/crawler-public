@@ -8,7 +8,7 @@ from .db import logs_coll
 import socket
 
 
-# Ditentukan sekali per worker (PC / container)
+# Determined once per worker (host machine / container)
 try:
     WORKER_NAME = socket.gethostname()
 except Exception:
@@ -41,11 +41,11 @@ def log_event(
     extra: dict | None = None,
 ) -> Dict[str, Any]:
     """
-    Struktur efs_logs:
+    Schema of a log document (in the configured logs collection):
 
     {
       job_id: ObjectId / str,
-      url_meta: {...},   # biasanya job_doc["meta"]
+      url_meta: {...},   # typically job_doc["meta"]
       log_meta: {
         initial_status: "...",
         current_status: "...",
@@ -66,8 +66,8 @@ def log_event(
       created_at: <UTC datetime>
     }
 
-    Fungsi ini sekarang mengembalikan log_meta (dict) supaya bisa
-    ditempel ke efs_jobs sebagai last_log_meta kalau perlu.
+    Returns log_meta (dict) so callers can attach it back onto the job
+    document as last_log_meta if needed.
     """
     lc = logs_coll()
 
@@ -78,7 +78,7 @@ def log_event(
         except Exception:
             pass
 
-    # cari meta di beberapa kemungkinan field
+    # Find meta on a couple of possible field names
     url_meta = (
         job_doc.get("url_meta")
         or job_doc.get("meta")

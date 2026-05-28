@@ -17,16 +17,16 @@ def main() -> None:
     print(f"[INFO] Total jobs found: {total_jobs}")
 
     if total_jobs == 0:
-        print("[WARN] Tidak ada job di collection. Tidak ada data untuk diexport.")
+        print("[WARN] No jobs in the collection. Nothing to export.")
         return
 
     rows = build_progress_rows(jobs)
 
-    # Export ke CSV lokal
+    # Export to a local CSV
     csv_path = export_progress_csv(rows)
     print(f"[OK] CSV exported to: {csv_path}")
 
-    # Sinkron ke Google Sheet
+    # Sync to Google Sheets
     try:
         sync_progress_to_sheet(rows)
         print(

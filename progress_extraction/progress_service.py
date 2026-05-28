@@ -9,20 +9,20 @@ from crawler.db import jobs_coll
 from crawler.config import cfg
 
 
-TZ_JAKARTA = ZoneInfo("Asia/Jakarta")
+TZ_DISPLAY = ZoneInfo(cfg.TZ if cfg.TZ else "UTC")
 
 
 def load_jobs_snapshot() -> List[Dict[str, Any]]:
     """
-    Ambil snapshot semua jobs dari collection JOBS_COLL (efs_jobs3),
-    diurutkan Date ASC, CourtName ASC.
+    Pull a full snapshot of jobs from the configured jobs collection,
+    sorted by date ASC then category ASC.
     """
     coll = jobs_coll()
 
     cursor = coll.find({}).sort(
         [
             ("date", 1),
-            ("court_name", 1),
+            ("category_name", 1),
             ("_id", 1),
         ]
     )
@@ -32,8 +32,8 @@ def load_jobs_snapshot() -> List[Dict[str, Any]]:
 
 def _format_updated_time(updated_at) -> str:
     """
-    Convert updated_at (Mongo datetime) ke format:
-    '17 December 2025 16:16:46'
+    Convert a Mongo datetime to a human-readable string in the display
+    timezone, e.g. '17 December 2025 16:16:46'.
     """
     if not updated_at:
         return ""
@@ -41,7 +41,7 @@ def _format_updated_time(updated_at) -> str:
     if isinstance(updated_at, datetime):
         dt = updated_at
     else:
-        # jika datang sebagai string ISO
+        # may arrive as an ISO string
         try:
             dt = datetime.fromisoformat(str(updated_at).replace("Z", "+00:00"))
         except Exception:
@@ -50,19 +50,17 @@ def _format_updated_time(updated_at) -> str:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
 
-    dt_local = dt.astimezone(TZ_JAKARTA)
+    dt_local = dt.astimezone(TZ_DISPLAY)
     return dt_local.strftime("%d %B %Y %H:%M:%S")
 
 def map_time_to_bucket(dt: datetime) -> str:
     """
-    Mapping waktu ke bucket jam kerja.
-    Input: datetime (sudah timezone Asia/Jakarta)
-    Output: label time_hours
+    Map a datetime (already in the display timezone) to a working-hours bucket.
     """
     if not dt:
         return ""
 
-    hm = dt.hour * 60 + dt.minute  # menit sejak 00:00
+    hm = dt.hour * 60 + dt.minute  # minutes since 00:00
 
     if 8*60 <= hm < 9*60+30:
         return "08:00 - 09:30"
@@ -83,54 +81,21 @@ def map_time_to_bucket(dt: datetime) -> str:
     else:
         return ""
 
-def normalize_worker_identity(worker_ip: str, worker_alias: str) -> tuple[str, str]:
-    """
-    Samakan variasi identity worker agar konsisten untuk analisis.
-    - 127.0.0.1 dianggap sama dengan 10.30.116.182
-    - INTCOMP081@127.0.0.1 dianggap sama dengan Mas Fazri
-    """
-    worker_ip = (worker_ip or "").strip()
-    worker_alias = (worker_alias or "").strip()
-
-    # Rule 1: IP local -> IP real (seragam)
-    if worker_ip == "127.0.0.1":
-        worker_ip = "10.30.116.182"
-
-    if worker_ip == "10.30.112.54":
-        worker_ip = "10.30.116.206"
-
-    if worker_ip == "10.30.112.69":
-        worker_ip = "10.30.116.152"
-
-    # Rule 2: alias aneh -> alias seragam
-    if worker_alias == "INTCOMP081@127.0.0.1":
-        worker_alias = "Mas Fazri"
-
-    if worker_alias == "INTCOMP092@127.0.0.1":
-        worker_alias = "Mas Fazri"
-
-    if worker_alias == "INTCOMP167@10.30.112.69":
-        worker_alias = "Mas Auzan"
-
-    if worker_alias == "INTCOMP146@10.30.112.54":
-        worker_alias = "Mas Rhino"
-
-    return worker_ip, worker_alias
 
 def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
     """
-    Susun baris-baris yang siap dikirim ke Google Sheet dan CSV.
+    Build rows ready to push to Google Sheets and CSV.
 
-    Kolom:
-    1. No
-    2. WorkerIP
-    3. WorkerName
-    4. WorkerAlias
-    5. JobsID
-    6. CourtName
-    7. Date
-    8. Status
-    9. NumOfData
+    Columns:
+    1.  No
+    2.  WorkerIP
+    3.  WorkerName
+    4.  WorkerAlias
+    5.  JobsID
+    6.  CategoryName
+    7.  Date
+    8.  Status
+    9.  NumOfData
     10. Progress(%)
     11. Time
     12. Time Hours
@@ -144,7 +109,7 @@ def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
         "worker_name",
         "worker_alias",
         "jobs_id",
-        "court_name",
+        "category_name",
         "date",
         "status",
         "num_of_data",
@@ -156,7 +121,7 @@ def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
 
     rows: List[List[Any]] = [header]
 
-    done_so_far = 0  # progres kumulatif
+    done_so_far = 0  # cumulative completion counter
 
     for idx, job in enumerate(jobs, start=1):
         last_log = job.get("last_log_meta") or {}
@@ -167,22 +132,19 @@ def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
         worker_name = last_log.get("worker_name") or ""
         worker_alias = last_log.get("worker_alias") or ""
 
-        # --- normalize worker identity for analytics ---
-        worker_ip, worker_alias = normalize_worker_identity(worker_ip, worker_alias)
-
         job_id = job.get("job_id") or str(job.get("_id"))
-        court_name = job.get("court_name") or ""
+        category_name = job.get("category_name") or ""
         date_str = job.get("date") or ""
         status = job.get("status") or ""
 
-        # --- NumOfData: hanya diisi kalau job sudah DONE ---
+        # --- NumOfData: only populated for jobs that reached DONE ---
         raw_num_data = last_log.get("data_inserted")
         if status == "done" and raw_num_data is not None:
             num_data_cell = raw_num_data
         else:
             num_data_cell = ""
 
-        # --- Progress(%): kumulatif, hanya untuk job DONE ---
+        # --- Progress(%): cumulative, only counts DONE jobs ---
         if status == "done" and total_jobs > 0:
             done_so_far += 1
             progress_pct = done_so_far / total_jobs * 100
@@ -199,7 +161,7 @@ def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
             dt = updated_at
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
-            dt_local = dt.astimezone(TZ_JAKARTA)
+            dt_local = dt.astimezone(TZ_DISPLAY)
             time_hours = map_time_to_bucket(dt_local)
 
         url = url_meta.get("url") or ""
@@ -210,7 +172,7 @@ def build_progress_rows(jobs: List[Dict[str, Any]]) -> List[List[Any]]:
             worker_name,    # WorkerName
             worker_alias,   # WorkerAlias
             job_id,         # JobsID
-            court_name,     # CourtName
+            category_name,  # CategoryName
             date_str,       # Date
             status,         # Status
             num_data_cell,  # NumOfData
